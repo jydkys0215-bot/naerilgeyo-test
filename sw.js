@@ -9,7 +9,8 @@ const CORE = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
-  event.waitUntil(caches.open(CACHE).then((c) => c.addAll(CORE)).catch(() => undefined));
+  // 브라우저 HTTP 저장본(GitHub Pages는 10분)을 건너뛰고 서버에서 새로 받아 둠
+  event.waitUntil(caches.open(CACHE).then((c) => c.addAll(CORE.map((u) => new Request(u, { cache: 'reload' })))).catch(() => undefined));
 });
 
 self.addEventListener('activate', (event) => {
@@ -28,8 +29,10 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
   if (req.mode === 'navigate') {
+    // 페이지는 열 때마다 서버에 확인 (no-cache: 바뀌지 않았으면 304로 가볍게). 그냥 fetch하면 브라우저가
+    // HTTP 저장본(GitHub Pages max-age=600)을 써서 새로 올린 버전이 최대 10분 늦게 보임
     event.respondWith(
-      fetch(req)
+      fetch(req.url, { cache: 'no-cache', credentials: 'same-origin' })
         .then((res) => {
           if (res.ok) {
             const copy = res.clone();
